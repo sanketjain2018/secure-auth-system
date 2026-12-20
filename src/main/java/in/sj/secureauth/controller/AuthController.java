@@ -20,6 +20,12 @@ import in.sj.secureauth.service.AuthService;
 import in.sj.secureauth.service.EmailVerificationService;
 
 import jakarta.validation.Valid;
+import in.sj.secureauth.dto.auth.OAuth2ExchangeRequest;
+import in.sj.secureauth.entity.User;
+import in.sj.secureauth.service.JwtService;
+import in.sj.secureauth.service.RefreshTokenService;
+import in.sj.secureauth.service.OAuth2LoginCodeService;
+
 
 @RestController
 @RequestMapping("/api/auth")
@@ -28,15 +34,24 @@ public class AuthController {
     private final AuthService authService;
     private final EmailVerificationService emailVerificationService;
     private final PasswordResetService passwordResetService;
+    private final OAuth2LoginCodeService oauth2LoginCodeService;
+    private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
   
     public AuthController(
             AuthService authService,
             EmailVerificationService emailVerificationService,
-            PasswordResetService passwordResetService) {
+            PasswordResetService passwordResetService,
+            OAuth2LoginCodeService oauth2LoginCodeService,
+            JwtService jwtService,
+            RefreshTokenService refreshTokenService) {
 
         this.authService = authService;
         this.emailVerificationService = emailVerificationService;
         this.passwordResetService = passwordResetService;
+        this.oauth2LoginCodeService = oauth2LoginCodeService;
+        this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
     }
 
     // REGISTER
@@ -144,7 +159,36 @@ public class AuthController {
         );
     }
 
+ // GOOGLE OAUTH2 TOKEN EXCHANGE
+    @PostMapping("/oauth2/exchange")
+    public ResponseEntity<LoginResponse> exchangeGoogleCode(
+            @Valid @RequestBody OAuth2ExchangeRequest request) {
 
+        // Validate and consume temporary Google login code.
+        User user = oauth2LoginCodeService.consumeCode(
+                request.getCode()
+        );
+
+        // Generate existing JWT access token.
+        String accessToken = jwtService.generateAccessToken(user);
+
+        // Generate existing refresh token.
+        String refreshToken = refreshTokenService.createRefreshToken(user);
+
+        // Build existing LoginResponse.
+        LoginResponse response = new LoginResponse();
+
+        response.setUserId(user.getId());
+        response.setFullName(user.getFullName());
+        response.setEmail(user.getEmail());
+        response.setRole(user.getRole());
+        response.setAccessToken(accessToken);
+        response.setRefreshToken(refreshToken);
+        response.setTokenType("Bearer");
+        response.setMessage("Google login successful");
+
+        return ResponseEntity.ok(response);
+    }
 
 
 }

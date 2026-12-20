@@ -26,6 +26,8 @@ public class PasswordResetService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
+    private final RefreshTokenService refreshTokenService;
+    private final AuditLogService auditLogService;
 
     private final long expirationTime;
 
@@ -36,12 +38,16 @@ public class PasswordResetService {
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             EmailService emailService,
+            RefreshTokenService refreshTokenService,
+            AuditLogService auditLogService,
             @Value("${app.password-reset.expiration}") long expirationTime) {
 
         this.tokenRepository = tokenRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.emailService = emailService;
+        this.refreshTokenService = refreshTokenService;
+        this.auditLogService = auditLogService;
         this.expirationTime = expirationTime;
     }
 
@@ -134,10 +140,27 @@ public class PasswordResetService {
 
         userRepository.save(user);
 
-        // Mark token as used
+        // Mark password reset token as used
         resetToken.setUsed(true);
 
         tokenRepository.save(resetToken);
+
+        // Revoke all active refresh tokens for this user
+        int revokedTokens = refreshTokenService
+                .revokeAllRefreshTokens(user.getId());
+
+        // Record successful password reset
+        auditLogService.logEvent(
+                user.getId(),
+                user.getEmail(),
+                "PASSWORD_RESET",
+                "User successfully reset their password"
+        );
+
+        System.out.println(
+                "Password reset successful. Refresh tokens revoked: "
+                        + revokedTokens
+        );
     }
 
     // SHA-256 token hashing

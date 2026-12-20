@@ -16,7 +16,6 @@ import in.sj.secureauth.exception.EmailAlreadyExistsException;
 import in.sj.secureauth.exception.InvalidCredentialsException;
 import in.sj.secureauth.repository.UserRepository;
 
-
 @Service
 public class AuthService {
 
@@ -25,19 +24,25 @@ public class AuthService {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final EmailVerificationService emailVerificationService;
+    private final LoginAttemptService loginAttemptService;
+    private final AuditLogService auditLogService;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             RefreshTokenService refreshTokenService,
-            EmailVerificationService emailVerificationService) {
+            EmailVerificationService emailVerificationService,
+            LoginAttemptService loginAttemptService,
+            AuditLogService auditLogService) {
 
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.emailVerificationService = emailVerificationService;
+        this.loginAttemptService = loginAttemptService;
+        this.auditLogService = auditLogService;
     }
 
     // REGISTER
@@ -60,13 +65,11 @@ public class AuthService {
         );
         user.setRole("USER");
 
-        // Account enabled, but email not verified.
         user.setEnabled(true);
         user.setEmailVerified(false);
 
         User savedUser = userRepository.save(user);
 
-        // Send verification email.
         emailVerificationService.sendVerificationEmail(savedUser);
 
         RegisterResponse response = new RegisterResponse();
@@ -81,24 +84,87 @@ public class AuthService {
         return response;
     }
 
-    // LOGIN
+    // LOGIN WITH ACCOUNT LOCKOUT AND AUDIT LOGGING
     @Transactional
     public LoginResponse login(LoginRequest request) {
 
         User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new InvalidCredentialsException(
-                        "Invalid email or password"
-                ));
+                .orElse(null);
 
-        if (!passwordEncoder.matches(
-                request.getPassword(),
-                user.getPassword())) {
+        // Unknown email
+        if (user == null) {
+
+            auditLogService.logEvent(
+                    null,
+                    request.getEmail(),
+                    "LOGIN_FAILED",
+                    "Login attempted with an unknown email address"
+            );
 
             throw new InvalidCredentialsException(
                     "Invalid email or password"
             );
         }
 
+        // Check whether account is locked
+        if (loginAttemptService.isAccountLocked(user)) {
+
+            long remainingMinutes =
+                    loginAttemptService.getRemainingLockMinutes(user);
+
+            auditLogService.logEvent(
+                    user.getId(),
+                    user.getEmail(),
+                    "LOGIN_BLOCKED",
+                    "Login attempted while account was locked"
+            );
+
+            throw new ResponseStatusException(
+                    HttpStatus.LOCKED,
+                    "Account temporarily locked. Try again after "
+                            + remainingMinutes + " minutes."
+            );
+        }
+
+        // Check password
+        if (!passwordEncoder.matches(
+                request.getPassword(),
+                user.getPassword())) {
+
+            int attempts = loginAttemptService
+                    .recordFailedAttempt(user.getId());
+
+            auditLogService.logEvent(
+                    user.getId(),
+                    user.getEmail(),
+                    "LOGIN_FAILED",
+                    "Incorrect password. Failed attempts: "
+                            + attempts + "/5"
+            );
+
+            if (attempts >= 5) {
+
+                auditLogService.logEvent(
+                        user.getId(),
+                        user.getEmail(),
+                        "ACCOUNT_LOCKED",
+                        "Account locked after five failed login attempts"
+                );
+
+                throw new ResponseStatusException(
+                        HttpStatus.LOCKED,
+                        "Too many failed login attempts. "
+                                + "Account locked for 15 minutes."
+                );
+            }
+
+            throw new InvalidCredentialsException(
+                    "Invalid email or password. Failed attempts: "
+                            + attempts + "/5"
+            );
+        }
+
+        // Check account status
         if (!user.isEnabled()) {
 
             throw new ResponseStatusException(
@@ -115,11 +181,22 @@ public class AuthService {
             );
         }
 
+        // Successful login: reset failed attempts
+        loginAttemptService.resetFailedAttempts(user.getId());
+
         String accessToken =
                 jwtService.generateAccessToken(user);
 
         String refreshToken =
                 refreshTokenService.createRefreshToken(user);
+
+        // Record successful login
+        auditLogService.logEvent(
+                user.getId(),
+                user.getEmail(),
+                "LOGIN_SUCCESS",
+                "User logged in successfully"
+        );
 
         LoginResponse response = new LoginResponse();
 
@@ -170,17 +247,28 @@ public class AuthService {
     @Transactional
     public void logout(String rawRefreshToken) {
 
+        RefreshToken refreshToken =
+                refreshTokenService.validateRefreshToken(rawRefreshToken);
+
+        User user = refreshToken.getUser();
+
         refreshTokenService.revokeRefreshToken(rawRefreshToken);
+
+        auditLogService.logEvent(
+                user.getId(),
+                user.getEmail(),
+                "LOGOUT",
+                "User logged out successfully"
+        );
     }
 
     // RESEND VERIFICATION EMAIL
-    @Transactional(readOnly = true)
+    @Transactional
     public void resendVerificationEmail(String email) {
 
         User user = userRepository.findByEmail(email)
                 .orElse(null);
 
-        // Generic response avoids revealing whether an account exists.
         if (user != null && !user.isEmailVerified()) {
 
             emailVerificationService.resendVerificationEmail(user);

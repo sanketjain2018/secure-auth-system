@@ -125,6 +125,13 @@ public class RefreshTokenService {
         refreshTokenRepository.save(refreshToken);
     }
 
+    // Revoke all active refresh tokens belonging to a user
+    @Transactional
+    public int revokeAllRefreshTokens(Long userId) {
+
+        return refreshTokenRepository.revokeAllActiveTokensByUserId(userId);
+    }
+
     // Generate SHA-256 hash.
     public String hashToken(String rawToken) {
 

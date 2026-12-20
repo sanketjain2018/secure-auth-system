@@ -12,6 +12,8 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import in.sj.secureauth.dto.error.ApiErrorResponse;
+import org.springframework.web.server.ResponseStatusException;
+
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -66,7 +68,7 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
     }
-    
+
  // Handle validation errors
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErrorResponse> handleValidationException(
@@ -89,7 +91,7 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
-    
+
  // Handle invalid login credentials
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidCredentials(
@@ -108,4 +110,34 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.UNAUTHORIZED)
                 .body(response);
     }
+
+ // Handle ResponseStatusException
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiErrorResponse> handleResponseStatusException(
+            ResponseStatusException exception,
+            WebRequest request) {
+
+        HttpStatus status = HttpStatus.resolve(
+                exception.getStatusCode().value()
+        );
+
+        String errorMessage = exception.getReason();
+
+        if (errorMessage == null || errorMessage.isBlank()) {
+            errorMessage = "Request could not be processed";
+        }
+
+        ApiErrorResponse response = new ApiErrorResponse(
+                LocalDateTime.now(),
+                exception.getStatusCode().value(),
+                status != null ? status.getReasonPhrase() : "HTTP Error",
+                errorMessage,
+                request.getDescription(false).replace("uri=", "")
+        );
+
+        return ResponseEntity
+                .status(exception.getStatusCode())
+                .body(response);
+    }
+
 }

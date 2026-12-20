@@ -13,6 +13,7 @@ public class UpdateUserRequest {
 
     @NotBlank(message = "Email is required")
     @Email(message = "Enter a valid email address")
+    @Size(max = 255, message = "Email cannot exceed 255 characters")
     private String email;
 
     public UpdateUserRequest() {

@@ -1,0 +1,12 @@
+target/
+frontend/
+.git/
+.settings/
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.factorypath
+.env
+.env.*

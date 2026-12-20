@@ -23,6 +23,7 @@ public class EmailVerificationService {
 
     private final EmailVerificationTokenRepository tokenRepository;
     private final EmailService emailService;
+    private final AuditLogService auditLogService;
 
     private final long expirationTime;
     private final String frontendUrl;
@@ -32,11 +33,13 @@ public class EmailVerificationService {
     public EmailVerificationService(
             EmailVerificationTokenRepository tokenRepository,
             EmailService emailService,
+            AuditLogService auditLogService,
             @Value("${app.email.verification-expiration}") long expirationTime,
             @Value("${app.frontend.url}") String frontendUrl) {
 
         this.tokenRepository = tokenRepository;
         this.emailService = emailService;
+        this.auditLogService = auditLogService;
         this.expirationTime = expirationTime;
         this.frontendUrl = frontendUrl;
     }
@@ -122,6 +125,14 @@ public class EmailVerificationService {
         user.setEmailVerified(true);
 
         verificationToken.setUsed(true);
+
+        // Audit logging
+        auditLogService.logEvent(
+                user.getId(),
+                user.getEmail(),
+                "EMAIL_VERIFIED",
+                "User successfully verified their email address"
+        );
     }
 
     // Generate a new verification email.
@@ -136,6 +147,14 @@ public class EmailVerificationService {
         }
 
         sendVerificationEmail(user);
+
+        // Audit logging
+        auditLogService.logEvent(
+                user.getId(),
+                user.getEmail(),
+                "VERIFICATION_EMAIL_RESENT",
+                "Email verification link was resent"
+        );
     }
 
     // SHA-256 hashing.

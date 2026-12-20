@@ -8,8 +8,9 @@ public class SecureAuthSystemApplication {
 
 	public static void main(String[] args) {
 		SpringApplication.run(SecureAuthSystemApplication.class, args);
+
+		System.out.println("\n Hello Sanket Jain \n Application Working Good...| \n");
 		
-		System.out.println("Hello Sanket Jain");
 	}
 
 }

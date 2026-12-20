@@ -1,10 +1,6 @@
 package in.sj.secureauth.service;
 
 import java.time.Instant;
-import java.util.Base64;
-
-import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -19,21 +15,14 @@ import in.sj.secureauth.entity.User;
 @Service
 public class JwtService {
 
+    private static final String JWT_ISSUER = "secure-auth-system";
+
     private final JwtEncoder jwtEncoder;
-    private final SecretKey secretKey;
     private final long expirationTime;
 
     public JwtService(
             JwtEncoder jwtEncoder,
-            @Value("${jwt.secret}") String secret,
             @Value("${jwt.access-token-expiration}") long expirationTime) {
-
-        byte[] decodedKey = Base64.getDecoder().decode(secret);
-
-        this.secretKey = new SecretKeySpec(
-                decodedKey,
-                "HmacSHA256"
-        );
 
         this.jwtEncoder = jwtEncoder;
         this.expirationTime = expirationTime;
@@ -43,11 +32,13 @@ public class JwtService {
 
         Instant now = Instant.now();
 
+        Instant expiration = now.plusMillis(expirationTime);
+
         JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer("secure-auth-system")
+                .issuer(JWT_ISSUER)
                 .subject(user.getEmail())
                 .issuedAt(now)
-                .expiresAt(now.plusMillis(expirationTime))
+                .expiresAt(expiration)
                 .claim("userId", user.getId())
                 .claim("email", user.getEmail())
                 .claim("role", user.getRole())
@@ -60,9 +51,5 @@ public class JwtService {
         return jwtEncoder.encode(
                 JwtEncoderParameters.from(header, claims)
         ).getTokenValue();
-    }
-
-    public SecretKey getSecretKey() {
-        return secretKey;
     }
 }

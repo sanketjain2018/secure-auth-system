@@ -1,17 +1,20 @@
 package in.sj.secureauth.dto.user;
 
+import jakarta.validation.constraints.NotNull;
+
 public class UpdateUserStatusRequest {
 
-    private boolean enabled;
+    @NotNull(message = "Enabled status is required")
+    private Boolean enabled;
 
     public UpdateUserStatusRequest() {
     }
 
-    public boolean isEnabled() {
+    public Boolean getEnabled() {
         return enabled;
     }
 
-    public void setEnabled(boolean enabled) {
+    public void setEnabled(Boolean enabled) {
         this.enabled = enabled;
     }
 }

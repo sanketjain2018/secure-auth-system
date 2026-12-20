@@ -1,8 +1,12 @@
+
 package in.sj.secureauth.service;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -48,17 +52,25 @@ public class UserManagementService {
 
         User user = findUserById(id);
 
-        if (userRepository.existsByEmailAndIdNot(
-                request.getEmail(), id)) {
+        String fullName = request.getFullName().trim();
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
 
+        if (userRepository.existsByEmailAndIdNot(email, id)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Email is already registered"
             );
         }
 
-        user.setFullName(request.getFullName());
-        user.setEmail(request.getEmail());
+        boolean emailChanged = !user.getEmail().equalsIgnoreCase(email);
+
+        user.setFullName(fullName);
+        user.setEmail(email);
+
+        // Require email verification when email changes.
+        if (emailChanged) {
+            user.setEmailVerified(false);
+        }
 
         User updatedUser = userRepository.save(user);
 
@@ -72,6 +84,14 @@ public class UserManagementService {
             boolean enabled) {
 
         User user = findUserById(id);
+
+        // Prevent admin from disabling their own account.
+        if (!enabled && isCurrentUser(user)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You cannot deactivate your own account"
+            );
+        }
 
         user.setEnabled(enabled);
 
@@ -88,11 +108,43 @@ public class UserManagementService {
 
         User user = findUserById(id);
 
+        if (role == null ||
+                (!role.equals("USER") && !role.equals("ADMIN"))) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid role. Allowed roles are USER and ADMIN"
+            );
+        }
+
+        // Prevent admin from removing their own ADMIN role.
+        if (role.equals("USER") && isCurrentUser(user)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You cannot remove your own ADMIN role"
+            );
+        }
+
         user.setRole(role);
 
         User updatedUser = userRepository.save(user);
 
         return convertToResponse(updatedUser);
+    }
+
+    // CHECK CURRENT AUTHENTICATED USER
+    private boolean isCurrentUser(User user) {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return false;
+        }
+
+        return user.getEmail().equalsIgnoreCase(
+                authentication.getName()
+        );
     }
 
     // FIND USER

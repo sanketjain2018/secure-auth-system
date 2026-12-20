@@ -55,16 +55,15 @@ public class UserManagementController {
         );
     }
 
-    // ENABLE OR DISABLE USER
     @PatchMapping("/{id}/status")
     public ResponseEntity<UserResponse> updateUserStatus(
             @PathVariable Long id,
-            @RequestBody UpdateUserStatusRequest request) {
+            @Valid @RequestBody UpdateUserStatusRequest request) {
 
         return ResponseEntity.ok(
                 userManagementService.updateUserStatus(
                         id,
-                        request.isEnabled()
+                        request.getEnabled()
                 )
         );
     }

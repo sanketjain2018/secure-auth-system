@@ -1,34 +1,19 @@
-# Maven
 target/
-!.mvn/wrapper/maven-wrapper.jar
-
-# Java
-*.class
-*.log
-
-# IDE
-.classpath
-.project
-.settings/
-.factorypath
-.sts4-cache/
-.idea/
-*.iml
-.vscode/
-
-# Environment variables and secrets
 .env
 .env.*
 !.env.example
-
-# Local application configuration
 application-local.properties
-application-secret.properties
 
-# Operating system
+frontend/node_modules/
+frontend/dist/
+
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.factorypath
+.settings/
+
 .DS_Store
 Thumbs.db
-
-# Temporary files
-*.tmp
-*.bak
