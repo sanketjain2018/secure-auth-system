@@ -79,7 +79,7 @@ export default function LoginPage() {
 
   const handleGoogleLogin = () => {
     window.location.href =
-      "http://localhost:8080/oauth2/authorization/google";
+      "https://secure-auth-system-migj.onrender.com/oauth2/authorization/google";
   };
 
   return (
