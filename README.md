@@ -1,186 +1,133 @@
-# SecureAuth System
+<div align="center">
 
-A secure authentication and authorization backend application built using Java 21, Spring Boot, Spring Security, JWT and MySQL.
+# 🔐 SecureAuth System
 
-SecureAuth System demonstrates real-world authentication features, including user registration, email verification, JWT authentication, refresh token rotation, role-based access control, user management and password recovery.
+### Authentication and authorization backend with JWT, email verification and role-based access
 
-## Project Overview
+![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2.0-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![Spring Security](https://img.shields.io/badge/Spring_Security-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
+![JWT](https://img.shields.io/badge/JWT-Auth-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
 
-SecureAuth System is a RESTful backend application designed to provide secure user authentication and authorization.
+[Features](#-features) • [Architecture](#️-architecture) • [Quick Start](#-quick-start) • [API](#-api-reference) • [Roadmap](#️-roadmap)
 
-It uses Spring Security for access control, JWT for stateless authentication, BCrypt for password encryption, MySQL for persistent storage and Brevo for transactional emails.
+</div>
 
-## Features
+---
 
-### Authentication
-- User registration
-- Secure password encryption using BCrypt
-- User login
-- JWT access token generation
-- Refresh token generation and rotation
-- User logout
-- Protected REST APIs
+## ✨ Features
 
-### Email Verification
-- Secure verification token generation
-- SHA-256 token hashing
-- Email verification through Brevo
-- Verification token expiration
-- Resend verification email
-- Single-use verification tokens
+| | Area | Highlights |
+|---|---|---|
+| 🔑 | **Authentication** | Registration, login, logout, JWT access tokens, refresh token rotation |
+| 📧 | **Email verification** | Expiring, single-use tokens sent through Brevo, with resend |
+| 🔄 | **Password recovery** | Single-use reset links that expire in 15 minutes |
+| 🛡️ | **Access control** | `USER` and `ADMIN` roles with protected endpoints |
+| 👥 | **User management** | View, update, enable or disable users and change roles |
 
-### Password Management
-- Forgot password functionality
-- Password reset email
-- Secure password reset token generation
-- SHA-256 token hashing
-- 15-minute token expiration
-- Single-use reset tokens
-- Password update using BCrypt
+### 🔒 Security Highlights
 
-### Role-Based Access Control
-- USER role
-- ADMIN role
-- Admin-only endpoints
-- Role-based API authorization
+- Passwords are hashed with **BCrypt**.
+- Verification and reset tokens are generated securely and hashed with **SHA-256**.
+- Sessions are **stateless**, using JWT with Spring Security.
+- Requests are validated and errors are handled globally.
 
-### User Management
-- View all users
-- View user details
-- Update user information
-- Enable or disable user accounts
-- Change user roles
-- User dashboard
-- Admin dashboard
+## 🏗️ Architecture
 
-### Security
-- Spring Security
-- JWT authentication
-- BCrypt password hashing
-- Secure random token generation
-- SHA-256 token hashing
-- Stateless session management
-- Request validation
-- Global exception handling
+```mermaid
+flowchart LR
+    C["💻 Client / Postman"] --> SEC["🛡️ Spring Security<br/>JWT"]
+    SEC --> CTRL["Controllers"]
+    CTRL --> SVC["Services"]
+    SVC --> REPO["Repositories"]
+    REPO --> DB[("🐬 MySQL")]
+    SVC --> MAIL["📧 Brevo API"]
+```
 
-## Technology Stack
+### Authentication flow
 
-| Technology | Purpose |
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant A as API
+    participant D as MySQL
+    participant B as Brevo
+
+    U->>A: Register
+    A->>D: Save user
+    A->>B: Send verification email
+    B-->>U: Verification link
+    U->>A: Verify email
+    U->>A: Login
+    A-->>U: Access + refresh tokens
+    U->>A: Call protected API
+    U->>A: Refresh
+    A-->>U: Rotated tokens
+    U->>A: Logout
+    A->>D: Revoke refresh token
+```
+
+### Password recovery flow
+
+```mermaid
+flowchart LR
+    A["Forgot password"] --> B["Generate token"]
+    B --> C["Store token hash"]
+    C --> D["Email reset link"]
+    D --> E["Validate token"]
+    E --> F["Update password"]
+    F --> G["Mark token used"]
+```
+
+## 🛠️ Tech Stack
+
+| Layer | Technologies |
 |---|---|
-| Java 21 | Programming language |
-| Spring Boot 4.2.0 | Backend framework |
-| Spring Security | Authentication and authorization |
-| Spring Data JPA | Database operations |
-| Hibernate | ORM |
-| MySQL 8.0 | Database |
-| JWT | Token-based authentication |
-| BCrypt | Password encryption |
-| Brevo API | Transactional emails |
-| Maven | Build management |
-| Postman | REST API testing |
-| Spring Tools Suite | Development IDE |
+| **Backend** | Java 21, Spring Boot 4.2.0 |
+| **Security** | Spring Security, JWT, BCrypt |
+| **Data** | MySQL 8.0, Spring Data JPA, Hibernate |
+| **Email** | Brevo API |
+| **Tooling** | Maven, Postman, Spring Tool Suite |
 
-## Project Architecture
+## 🚀 Quick Start
 
-```text
-secure-auth-system
-│
-├── src
-│   └── main
-│       ├── java
-│       │   └── in.sj.secureauth
-│       │       │
-│       │       ├── config
-│       │       ├── controller
-│       │       ├── dto
-│       │       │   ├── auth
-│       │       │   └── error
-│       │       ├── entity
-│       │       ├── exception
-│       │       ├── repository
-│       │       ├── security
-│       │       └── service
-│       │
-│       └── resources
-│           └── application.properties
-│
-├── docs
-├── postman
-├── .gitignore
-├── pom.xml
-└── README.md
+**Prerequisites:** JDK 21, Maven 3.9+, MySQL 8.0+, Git and Postman.
+
+**1. Clone**
+
+```bash
+git clone https://github.com/YOUR_GITHUB_USERNAME/secure-auth-system.git
+cd secure-auth-system
 ```
 
-## REST API Documentation
-
-Base URL:
-
-```text
-http://localhost:8080
-```
-
-### 1. Authentication APIs
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/auth/register` | Register a new user |
-| POST | `/api/auth/login` | Authenticate user |
-| POST | `/api/auth/refresh` | Refresh access token |
-| POST | `/api/auth/logout` | Revoke refresh token |
-
-### 2. Email Verification APIs
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/auth/verify-email` | Verify email address |
-| POST | `/api/auth/resend-verification` | Resend verification email |
-
-### 3. Password Recovery APIs
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/auth/forgot-password` | Request password reset |
-| POST | `/api/auth/reset-password` | Reset account password |
-
-### 4. User APIs
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/user/profile` | Get logged-in user profile |
-| GET | `/api/user/dashboard` | Get user dashboard |
-
-### 5. Admin APIs
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/admin/dashboard` | Get admin dashboard |
-| GET | `/api/admin/users` | Get all users |
-| GET | `/api/admin/users/{id}` | Get user by ID |
-| PUT | `/api/admin/users/{id}` | Update user |
-| PATCH | `/api/admin/users/{id}/status` | Update account status |
-| PATCH | `/api/admin/users/{id}/role` | Change user role |
-
-## Database Configuration
-
-Create a MySQL database:
+**2. Create the database**
 
 ```sql
 CREATE DATABASE secure_auth_db;
 ```
 
-Configure your database credentials using environment variables.
+**3. Set environment variables**
 
-Required environment variables:
+| Variable | Purpose |
+|---|---|
+| `DB_USERNAME` | MySQL username |
+| `DB_PASSWORD` | MySQL password |
+| `JWT_SECRET` | JWT signing secret |
+| `BREVO_API_KEY` | Brevo API key |
+| `BREVO_SENDER_EMAIL` | Sender email address |
 
-```text
-DB_USERNAME
-DB_PASSWORD
-JWT_SECRET
-BREVO_API_KEY
-BREVO_SENDER_EMAIL
+**4. Build and run**
+
+```bash
+mvn clean install
+mvn spring-boot:run
 ```
 
-Configure the following properties in `application.properties`:
+The API runs at `http://localhost:8080` 🎉
+
+<details>
+<summary><b>Configuration in <code>application.properties</code></b></summary>
 
 ```properties
 spring.datasource.url=jdbc:mysql://localhost:3306/secure_auth_db
@@ -197,152 +144,99 @@ brevo.api.key=${BREVO_API_KEY}
 app.email.sender=${BREVO_SENDER_EMAIL}
 ```
 
-Additional JWT, email verification and password reset configuration is required. See `application.properties` for the complete configuration.
+Additional JWT, email verification and password reset settings are required. See `application.properties` for the complete configuration.
 
-**Never commit actual API keys, database passwords or JWT secrets.**
+</details>
 
-## Application Setup
+> [!WARNING]
+> Never commit real API keys, database passwords or JWT secrets.
 
-### Prerequisites
+## 🔗 API Reference
 
-Install the following:
+Base URL: `http://localhost:8080`
 
-- Java JDK 21
-- Maven 3.9+
-- MySQL 8.0+
-- Git
-- Postman
+### Authentication
 
-### Step 1: Clone Repository
+| Method | Endpoint | Description |
+|:---:|---|---|
+| `POST` | `/api/auth/register` | Register a new user |
+| `POST` | `/api/auth/login` | Log in |
+| `POST` | `/api/auth/refresh` | Refresh access token |
+| `POST` | `/api/auth/logout` | Revoke refresh token |
+| `GET` | `/api/auth/verify-email` | Verify email address |
+| `POST` | `/api/auth/resend-verification` | Resend verification email |
+| `POST` | `/api/auth/forgot-password` | Request password reset |
+| `POST` | `/api/auth/reset-password` | Reset password |
 
-```bash
-git clone https://github.com/YOUR_GITHUB_USERNAME/secure-auth-system.git
-```
+### User
 
-### Step 2: Open Project
+| Method | Endpoint | Description |
+|:---:|---|---|
+| `GET` | `/api/user/profile` | Logged-in user's profile |
+| `GET` | `/api/user/dashboard` | User dashboard |
 
-Open the project in Spring Tool Suite or your preferred Java IDE.
+### Admin (`ADMIN` role only)
 
-### Step 3: Configure MySQL
+| Method | Endpoint | Description |
+|:---:|---|---|
+| `GET` | `/api/admin/dashboard` | Admin dashboard |
+| `GET` | `/api/admin/users` | List users |
+| `GET` | `/api/admin/users/{id}` | Get user by ID |
+| `PUT` | `/api/admin/users/{id}` | Update user |
+| `PATCH` | `/api/admin/users/{id}/status` | Enable or disable account |
+| `PATCH` | `/api/admin/users/{id}/role` | Change role |
 
-Create the database:
+## 🧪 API Testing
 
-```sql
-CREATE DATABASE secure_auth_db;
-```
+All REST APIs are tested with Postman, covering registration, verification, login, token rotation, logout, password reset, user management and role-based authorization. The collection will be available in the `postman/` directory.
 
-### Step 4: Configure Environment Variables
-
-Set the required database, JWT and Brevo environment variables.
-
-### Step 5: Build Project
-
-```bash
-mvn clean install
-```
-
-### Step 6: Run Application
-
-```bash
-mvn spring-boot:run
-```
-
-Application URL:
+## 📂 Project Structure
 
 ```text
-http://localhost:8080
+secure-auth-system/
+├── src/main/
+│   ├── java/in/sj/secureauth/
+│   │   ├── config/          # Application and security setup
+│   │   ├── controller/      # REST endpoints
+│   │   ├── dto/
+│   │   │   ├── auth/        # Auth requests and responses
+│   │   │   └── error/       # Error responses
+│   │   ├── entity/          # JPA entities
+│   │   ├── exception/       # Error handling
+│   │   ├── repository/      # Database access
+│   │   ├── security/        # JWT and security components
+│   │   └── service/         # Business logic
+│   └── resources/
+│       └── application.properties
+├── docs/
+├── postman/
+├── pom.xml
+└── README.md
 ```
 
-## API Testing
+## 🗺️ Roadmap
 
-Postman is used to test all REST APIs.
+- [ ] Login rate limiting
+- [ ] Account lockout after repeated failures
+- [ ] Authentication audit logging
+- [ ] Refresh token revocation after password changes
+- [ ] Swagger / OpenAPI documentation
+- [ ] Docker deployment
+- [ ] CI/CD pipeline
+- [ ] React frontend
 
-The Postman collection will be available in the `postman` directory.
-
-Testing includes:
-
-- User registration
-- Login and JWT generation
-- Email verification
-- Refresh token rotation
-- Logout
-- Forgot password
-- Password reset
-- User profile
-- User dashboard
-- Admin dashboard
-- User management
-- Role-based authorization
-
-## Authentication Flow
-
-```text
-             User Registration
-                    |
-                    v
-              Save User in DB
-                    |
-                    v
-             Send Verification Email
-                    |
-                    v
-              Verify Email
-                    |
-                    v
-                 Login
-                    |
-                    v
-            Generate JWT Tokens
-                    |
-                    v
-           Access Protected APIs
-                    |
-                    v
-             Refresh / Logout
-```
-
-## Password Recovery Flow
-
-```text
-             Forgot Password
-                    |
-                    v
-             Enter Email Address
-                    |
-                    v
-          Generate Secure Reset Token
-                    |
-                    v
-           Store Token Hash in DB
-                    |
-                    v
-          Send Reset Email via Brevo
-                    |
-                    v
-             Validate Reset Token
-                    |
-                    v
-             Update User Password
-                    |
-                    v
-             Mark Token as Used
-```
-
-## Future Enhancements
-
-- Login attempt rate limiting
-- Account lockout after repeated failures
-- Authentication audit logging
-- Refresh token revocation after password changes
-- API documentation using Swagger/OpenAPI
-- Docker deployment
-- CI/CD integration
-- Frontend integration using React
-
-## Author
+## 👨‍💻 Author
 
 Developed as a Java Spring Boot backend portfolio project.
 
-## License
+## 📄 License
 
 This project is intended for educational and portfolio purposes.
+
+---
+
+<div align="center">
+
+⭐ **Star this repo if you found it useful!**
+
+</div>
